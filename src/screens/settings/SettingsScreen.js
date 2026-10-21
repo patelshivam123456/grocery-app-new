@@ -3,13 +3,16 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "re
 import { Feather } from "@expo/vector-icons";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
-import { setLanguage, setTheme, toggleNotifications } from "../../store/slices/settingsSlice";
+import { toggleNotifications } from "../../store/slices/settingsSlice";
 import { colors } from "../../theme/colors";
 import { type } from "../../theme/typography";
 
 const infoPages = [
   ["Privacy Policy", "PrivacyPolicy"],
   ["Terms & Conditions", "TermsConditions"],
+  ["Refund and Returns Policy", "RefundReturns"],
+  ["Disclaimer Policy", "DisclaimerPolicy"],
+  ["Copyright Policy", "CopyrightPolicy"],
   ["About Just Harvst", "AboutJustHarvst"]
 ];
 
@@ -18,14 +21,6 @@ export default function SettingsScreen({ navigation }) {
   const dispatch = useDispatch();
   const insets = useSafeAreaInsets();
   const goBack = () => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.("Tabs", { screen: "Profile" }));
-  const chooseLanguage = (item) => {
-    dispatch(setLanguage(item));
-    Alert.alert("Language updated", `${item} selected.`);
-  };
-  const chooseTheme = (item) => {
-    dispatch(setTheme(item));
-    Alert.alert("Theme updated", `${item} theme selected.`);
-  };
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safe}>
       <View style={styles.header}>
@@ -42,10 +37,6 @@ export default function SettingsScreen({ navigation }) {
           <Text style={styles.name}>Notifications</Text>
           <Switch value={settings.notifications} onValueChange={() => dispatch(toggleNotifications())} thumbColor={settings.notifications ? colors.primary : "#fff"} />
         </View>
-        <Text style={styles.title}>Language</Text>
-        <View style={styles.segment}>{["English", "Hindi", "Kannada"].map((item) => <Pressable key={item} onPress={() => chooseLanguage(item)} style={[styles.seg, settings.language === item && styles.active]}><Text style={[styles.segText, settings.language === item && styles.activeText]}>{item}</Text></Pressable>)}</View>
-        <Text style={styles.title}>Theme</Text>
-        <View style={styles.segment}>{["Light", "Dark", "System"].map((item) => <Pressable key={item} onPress={() => chooseTheme(item)} style={[styles.seg, settings.theme === item && styles.active]}><Text style={[styles.segText, settings.theme === item && styles.activeText]}>{item}</Text></Pressable>)}</View>
         {infoPages.map(([label, page]) => (
           <Pressable key={page} onPress={() => navigation.navigate("SettingsInfo", { page })} style={styles.row}>
             <Text style={styles.name}>{label}</Text>
@@ -65,11 +56,5 @@ const styles = StyleSheet.create({
   content: { padding: 12, gap: 12 },
   row: { minHeight: 48, backgroundColor: colors.surface, borderRadius: 8, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   name: { color: colors.text, fontWeight: "800", fontSize: type.subheading },
-  title: { color: colors.text, fontWeight: "900", fontSize: type.heading },
-  segment: { flexDirection: "row", backgroundColor: colors.surface, borderRadius: 8, padding: 4, gap: 4 },
-  seg: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: 8 },
-  active: { backgroundColor: colors.primary },
-  segText: { color: colors.text, fontWeight: "800", fontSize: type.body },
-  activeText: { color: "#fff" },
   chev: { color: colors.muted, fontSize: 24 }
 });

@@ -19,6 +19,7 @@ export default function OrderDetailsScreen({ route, navigation }) {
   const store = useStore();
   const goBack = () => navigation.canGoBack() ? navigation.goBack() : navigation.navigate("OrdersHome");
   const openHelp = () => navigation.getParent()?.getParent()?.navigate("Support", { orderId: order?.id });
+  const openRefundPolicy = () => navigation.getParent()?.getParent()?.navigate("SettingsInfo", { page: "RefundReturns" });
 
   if (!order) return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.root}>
@@ -46,8 +47,9 @@ export default function OrderDetailsScreen({ route, navigation }) {
     dispatch(showToast("Items added to your cart"));
     navigation.getParent()?.navigate("Home", { screen: "Cart" });
   };
-  const requestCancel = () => Alert.alert("Cancel this order?", "Your order will stop being prepared.", [
+  const requestCancel = () => Alert.alert("Cancel this order?", "Your order will stop being prepared. Refund and Returns Policy: Perishable items are refundable only if spoiled or damaged on delivery. Eligible non-perishable items can be requested for return or refund within 3 days. Approved refunds are returned to the original payment method within 7–10 business days.", [
     { text: "Keep order", style: "cancel" },
+    { text: "View refund policy", onPress: openRefundPolicy },
     { text: "Cancel order", style: "destructive", onPress: () => {
       const state = store.getState();
       const latest = state.auth.isLoggedIn && state.orders.items.find((item) => item.id === order.id && item.userMobile === state.auth.mobile);
