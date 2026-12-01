@@ -3,12 +3,13 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import Screen from "../../components/Screen";
 import AppButton from "../../components/AppButton";
+import LocationSheet from "../../components/LocationSheet";
 import { completeCheckoutPayment } from "../../services/checkout.service";
 import { clearCart, setPaymentMethod } from "../../store/slices/cartSlice";
 import { placeOrder } from "../../store/slices/orderSlice";
 import { showToast } from "../../store/slices/appSlice";
 import { debitWalletMoney } from "../../store/slices/userSlice";
-import { selectCartLines, selectCartTotals, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
+import { selectCartLines, selectCartTotals, selectCheckoutNeedsAddress, selectCustomerName, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
 import { colors } from "../../theme/colors";
 import { type } from "../../theme/typography";
 
@@ -20,14 +21,17 @@ export default function PaymentScreen({ navigation }) {
   const totals = useSelector(selectCartTotals);
   const lines = useSelector(selectCartLines);
   const address = useSelector(selectSelectedAddress);
+  const needsAddress = useSelector(selectCheckoutNeedsAddress);
   const instruction = useSelector((state) => state.cart.deliveryInstruction);
   const mobile = useSelector((state) => state.auth.mobile);
   const customer = useSelector((state) => state.auth.customer);
+  const customerName = useSelector(selectCustomerName);
   const userName = useSelector((state) => state.user.name);
   const activeCoupon = useSelector((state) => state.cart.coupon);
   const walletBalance = useSelector(selectVisibleWalletBalance);
   const dispatch = useDispatch();
   const [placingOrder, setPlacingOrder] = React.useState(false);
+  const [addressOpen, setAddressOpen] = React.useState(needsAddress);
   const [walletSelected, setWalletSelected] = React.useState(method === "UPI" && walletBalance > 0);
   const walletEnabled = (method === "UPI" || method === "Wallet") && walletBalance > 0;
   const walletAmount = walletEnabled && walletSelected ? Math.min(walletBalance, totals.total) : 0;
@@ -55,6 +59,9 @@ export default function PaymentScreen({ navigation }) {
     }
     if (!walletCoversTotal && method === "Wallet") dispatch(setPaymentMethod("UPI"));
   }, [dispatch, method, walletBalance, walletCoversTotal, walletSelected]);
+  React.useEffect(() => {
+    if (needsAddress) setAddressOpen(true);
+  }, [needsAddress]);
   const selectMethod = (item) => {
     dispatch(setPaymentMethod(item));
     setWalletSelected(item === "UPI" && walletBalance > 0);
@@ -65,11 +72,15 @@ export default function PaymentScreen({ navigation }) {
   };
   const submit = async () => {
     if (placingOrder) return;
+    if (needsAddress) {
+      setAddressOpen(true);
+      return;
+    }
     try {
       setPlacingOrder(true);
       const paymentResult = await completeCheckoutPayment({ lines, total: totals.total, address, instruction, paymentMethod: effectiveMethod, userMobile: mobile, customer, userName, coupon: activeCoupon, walletAmount });
       if (walletAmount > 0) dispatch(debitWalletMoney(walletAmount));
-      dispatch(placeOrder({ lines, total: totals.total, address, instruction, paymentMethod: effectiveMethod, userMobile: mobile, paymentResult, walletAmount }));
+      dispatch(placeOrder({ lines, total: totals.total, address, instruction, paymentMethod: effectiveMethod, userMobile: mobile, customerName, paymentResult, walletAmount }));
       dispatch(clearCart());
       navigation.replace("OrderSuccess", { orderNumber: paymentResult.payment?.orderNumber || paymentResult.payment?.orderPublicId || paymentResult.order?.orderNumber || paymentResult.order?.orderPublicId });
     } catch (error) {
@@ -102,6 +113,7 @@ export default function PaymentScreen({ navigation }) {
         <Text style={styles.sub}>Payment method: {effectiveMethod}</Text>
       </View>
       <AppButton title="Place Order" onPress={submit} loading={placingOrder} />
+      <LocationSheet visible={addressOpen} onClose={() => setAddressOpen(false)} requireAddress />
     </Screen>
   );
 }

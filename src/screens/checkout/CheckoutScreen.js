@@ -1,9 +1,10 @@
 import React from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import { Feather } from "@expo/vector-icons";
 import LoginOtpSheet from "../../components/LoginOtpSheet";
+import LocationSheet from "../../components/LocationSheet";
 import SafeRemoteImage from "../../components/SafeRemoteImage";
 import CouponFeedbackModal from "../../components/CouponFeedbackModal";
 import { coupons } from "../../data/mockData";
@@ -12,7 +13,7 @@ import { addToCart, applyCoupon, clearCart, decrementCart, setPaymentMethod } fr
 import { placeOrder } from "../../store/slices/orderSlice";
 import { showToast } from "../../store/slices/appSlice";
 import { debitWalletMoney } from "../../store/slices/userSlice";
-import { FREE_DELIVERY_MIN, selectCartLines, selectCartTotals, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
+import { FREE_DELIVERY_MIN, selectCartLines, selectCartTotals, selectCheckoutNeedsAddress, selectCustomerName, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
 
 const paymentMethods = ["UPI", "COD"];
 const validPaymentMethods = [...paymentMethods, "Wallet"];
@@ -25,17 +26,18 @@ export default function CheckoutScreen({ navigation }) {
   const paymentMethod = useSelector((state) => state.cart.paymentMethod);
   const activeCoupon = useSelector((state) => state.cart.coupon);
   const isLoggedIn = useSelector((state) => state.auth.isLoggedIn);
-  const mobile = useSelector((state) => state.auth.mobile);
-  const customer = useSelector((state) => state.auth.customer);
+  const needsAddress = useSelector(selectCheckoutNeedsAddress);
   const userName = useSelector((state) => state.user.name);
   const walletBalance = useSelector(selectVisibleWalletBalance);
   const [loginOpen, setLoginOpen] = React.useState(false);
+  const [addressOpen, setAddressOpen] = React.useState(needsAddress);
   const [paymentOpen, setPaymentOpen] = React.useState(false);
   const [couponFeedback, setCouponFeedback] = React.useState(null);
   const [placingOrder, setPlacingOrder] = React.useState(false);
   const [walletSelected, setWalletSelected] = React.useState(paymentMethod === "UPI" && walletBalance > 0);
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
+  const store = useStore();
   const remainingForFreeDelivery = Math.max(FREE_DELIVERY_MIN - totals.subtotal, 0);
   const freeDeliveryProgress = Math.min(totals.subtotal / FREE_DELIVERY_MIN, 1);
   const walletEnabled = (paymentMethod === "UPI" || paymentMethod === "Wallet") && walletBalance > 0;
@@ -64,14 +66,25 @@ export default function CheckoutScreen({ navigation }) {
     }
     if (!walletCoversTotal && paymentMethod === "Wallet") dispatch(setPaymentMethod("UPI"));
   }, [dispatch, paymentMethod, walletBalance, walletCoversTotal, walletSelected]);
+  React.useEffect(() => {
+    if (needsAddress) setAddressOpen(true);
+  }, [needsAddress]);
   const goBack = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("HomeFeed"));
-  const placeOrderNow = async (loggedInMobile = mobile) => {
+  const placeOrderNow = async () => {
     if (placingOrder) return;
+    const state = store.getState();
+    if (selectCheckoutNeedsAddress(state)) {
+      setAddressOpen(true);
+      return;
+    }
+    const { mobile: loggedInMobile, customer } = state.auth;
+    const deliveryAddress = selectSelectedAddress(state);
+    const customerName = selectCustomerName(state);
     try {
       setPlacingOrder(true);
-      const paymentResult = await completeCheckoutPayment({ lines, total: totals.total, address, instruction, paymentMethod: effectivePaymentMethod, userMobile: loggedInMobile, customer, userName, coupon: activeCoupon, walletAmount });
+      const paymentResult = await completeCheckoutPayment({ lines, total: totals.total, address: deliveryAddress, instruction, paymentMethod: effectivePaymentMethod, userMobile: loggedInMobile, customer, userName, coupon: activeCoupon, walletAmount });
       if (walletAmount > 0) dispatch(debitWalletMoney(walletAmount));
-      dispatch(placeOrder({ lines, total: totals.total, address, instruction, paymentMethod: effectivePaymentMethod, userMobile: loggedInMobile, paymentResult, walletAmount }));
+      dispatch(placeOrder({ lines, total: totals.total, address: deliveryAddress, instruction, paymentMethod: effectivePaymentMethod, userMobile: loggedInMobile, customerName, paymentResult, walletAmount }));
       dispatch(clearCart());
       navigation.replace("OrderSuccess", { orderNumber: paymentResult.payment?.orderNumber || paymentResult.payment?.orderPublicId || paymentResult.order?.orderNumber || paymentResult.order?.orderPublicId });
     } catch (error) {
@@ -205,6 +218,7 @@ export default function CheckoutScreen({ navigation }) {
       </Modal>
       <CouponFeedbackModal feedback={couponFeedback} onClose={() => setCouponFeedback(null)} buttonLabel="Back to checkout" />
       <LoginOtpSheet visible={loginOpen} onClose={() => setLoginOpen(false)} onSuccess={placeOrderNow} />
+      <LocationSheet visible={addressOpen} onClose={() => setAddressOpen(false)} requireAddress />
     </SafeAreaView>
   );
 }

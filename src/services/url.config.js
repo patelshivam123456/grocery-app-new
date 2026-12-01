@@ -6,6 +6,9 @@ export const API_ENDPOINTS = {
     verifyCustomerOtp: "/authorization/auth/v1/customer-verify",
     refreshToken: "/authorization/auth/v1/refresh-token-app"
   },
+  customer: {
+    update: (publicId) => `/authorization/customer/v1/update-customer/${encodeURIComponent(publicId)}`
+  },
   catalog: {
     categories: "/admin/category/v1/get-all",
     products: "/admin/product/v1/get-all?filter=active",

@@ -116,6 +116,9 @@ export default function OrderDetailsScreen({ route, navigation }) {
           <View style={styles.totalRow}><Text style={styles.totalLabel}>Order total</Text><Text style={styles.totalPrice}>{money(bill.total)}</Text></View>
           <View style={styles.paymentRow}><View style={styles.paymentIcon}><Feather name={order.paymentMethod === "COD" ? "dollar-sign" : order.paymentMethod === "Wallet" ? "credit-card" : "smartphone"} size={17} color="#0D7163" /></View><View style={styles.flex}><Text style={styles.paymentLabel}>Payment method</Text><Text style={styles.paymentValue}>{payment}{walletAmount > 0 && order.paymentMethod !== "Wallet" ? " + Wallet" : ""}</Text></View></View>
           {walletAmount > 0 ? <BillRow label="Wallet contribution" value={money(walletAmount)} /> : null}
+          <Pressable accessibilityRole="button" onPress={() => navigation.navigate("OrderBill", { orderId: order.id })} style={styles.viewBill}>
+            <Feather name="file-text" size={17} color="#0D7163" /><Text style={styles.viewBillText}>View Bill</Text><Feather name="chevron-right" size={16} color="#0D7163" />
+          </Pressable>
         </View>
 
         <View style={styles.section}>
@@ -181,6 +184,8 @@ const styles = StyleSheet.create({
   billRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
   billLabel: { flex: 1, color: "#7F8F83", fontSize: 12 },
   billValue: { color: "#4A6252", fontSize: 12 },
+  viewBill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: "#D6E9DD", borderRadius: 10 },
+  viewBillText: { flex: 1, color: "#0D7163", fontSize: 13, fontWeight: "700" },
   totalRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: "#EAF0EA", paddingTop: 13 },
   totalLabel: { color: "#2C4834", fontSize: 14, fontWeight: "700" },
   totalPrice: { color: "#1F4230", fontSize: 18, fontWeight: "800" },

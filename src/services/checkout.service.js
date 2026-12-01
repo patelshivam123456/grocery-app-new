@@ -35,7 +35,9 @@ function createCheckoutPayload(input, order) {
     productVariantPublicId: line.unit?.productVariantPublicId || line.unit?.id || line.product?.selectedVariant?.productVariantPublicId || line.product?.selectedVariant?.id || line.productId,
     productVariantName: getLineVariantName(line),
     numberOfItems: String(line.qty),
-    productName: line.product?.name || ""
+    productName: line.product?.name || "",
+    brand: line.product?.brand || "",
+    productCost: Number(line.product?.price ?? line.unit?.price ?? 0)
   }));
 
   return {

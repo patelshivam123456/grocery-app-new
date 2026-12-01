@@ -23,6 +23,7 @@ export default function ProfileScreen({ navigation }) {
   const user = useSelector((state) => state.user);
   const mobile = useSelector((state) => state.auth.mobile);
   const isLoggedIn = useSelector((state) => state.auth.isLoggedIn);
+  const profileCompleted = useSelector((state) => state.auth.customer?.profileCompleted);
   const walletBalance = useSelector(selectVisibleWalletBalance);
   const orders = useSelector(selectUserOrders);
   const dispatch = useDispatch();
@@ -78,6 +79,12 @@ export default function ProfileScreen({ navigation }) {
             <View style={styles.identityCopy}><Text numberOfLines={2} style={styles.name}>{isLoggedIn ? name : "Welcome to Just Harvst"}</Text><Text style={styles.phone}>{isLoggedIn ? phone : "Log in to manage your orders and account."}</Text>{isLoggedIn ? <Text style={styles.editLink}>Edit profile</Text> : null}</View>
             {isLoggedIn ? <Feather name="chevron-right" size={19} color="#769581" /> : null}
           </Pressable>
+          {isLoggedIn && profileCompleted === true ? <Text style={styles.editLink}>Profile complete</Text> : null}
+          {isLoggedIn && profileCompleted === false ? (
+            <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Addresses", { completeProfile: true })}>
+              <Text style={styles.editLink}>Complete your profile</Text>
+            </Pressable>
+          ) : null}
           {!isLoggedIn ? <Pressable accessibilityRole="button" onPress={openLogin} style={styles.loginButton}><Text style={styles.loginText}>Log in or sign up</Text><Feather name="arrow-right" size={17} color="#FFFFFF" /></Pressable> : null}
         </View>
 

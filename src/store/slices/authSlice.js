@@ -33,11 +33,12 @@ function authSnapshot(state) {
 const persistAuth = (state) => savePersistedState({ auth: authSnapshot(state) });
 
 function extractAuthPayload(response, fallbackMobile) {
-  const payload = response?.data?.tokenDto || response?.data?.auth || response?.data || response;
+  const data = response?.data || response;
+  const payload = data?.tokenDto || data?.auth || data;
   return {
     accessToken: payload?.accessToken || payload?.access_token || payload?.token || payload?.jwtToken || payload?.jwt || null,
     refreshToken: payload?.refreshToken || payload?.refresh_token || payload?.refresh || null,
-    customer: payload?.customer || payload?.customerDto || payload?.user || (fallbackMobile ? { username: fallbackMobile } : null)
+    customer: payload?.customer || payload?.customerDto || payload?.user || data?.customer || data?.customerDto || data?.user || (fallbackMobile ? { username: fallbackMobile } : null)
   };
 }
 
@@ -54,12 +55,14 @@ export const verifyCustomerOtp = createAsyncThunk("auth/verifyCustomerOtp", asyn
   }
   let nextAccessToken = payload.accessToken;
   let nextRefreshToken = payload.refreshToken;
+  let customer = payload.customer;
   try {
     const refreshResponse = await authService.refreshToken(payload.refreshToken);
     const refreshed = extractAuthPayload(refreshResponse);
     if (refreshed.accessToken && refreshed.refreshToken) {
       nextAccessToken = refreshed.accessToken;
       nextRefreshToken = refreshed.refreshToken;
+      if (refreshed.customer) customer = { ...customer, ...refreshed.customer };
     }
   } catch (error) {
     const status = error?.response?.status;
@@ -75,7 +78,7 @@ export const verifyCustomerOtp = createAsyncThunk("auth/verifyCustomerOtp", asyn
     guestMode: false,
     accessToken: nextAccessToken,
     refreshToken: nextRefreshToken,
-    customer: payload.customer
+    customer
   };
   await savePersistedState({ auth });
   return auth;
@@ -97,7 +100,7 @@ export const refreshCustomerSession = createAsyncThunk("auth/refreshCustomerSess
       guestMode: false,
       accessToken: payload.accessToken,
       refreshToken: payload.refreshToken,
-      customer: payload.customer || currentAuth.customer,
+      customer: payload.customer ? { ...currentAuth.customer, ...payload.customer } : currentAuth.customer,
       loading: false,
       error: null
     };
@@ -138,6 +141,11 @@ const authSlice = createSlice({
       state.accessToken = action.payload.accessToken;
       state.refreshToken = action.payload.refreshToken;
       state.isLoggedIn = true;
+      persistAuth(state);
+    },
+    customerAddressSaved: (state, action) => {
+      if (!state.isLoggedIn || state.customer?.publicId !== action.payload.publicId) return;
+      state.customer = { ...state.customer, ...action.payload };
       persistAuth(state);
     },
     completeSignup: (state) => {
@@ -206,5 +214,5 @@ const authSlice = createSlice({
   }
 });
 
-export const { hydrateAuth, completeOnboarding, requestOtp, verifyOtp, continueAsGuest, refreshTokensSucceeded, completeSignup, logout } = authSlice.actions;
+export const { hydrateAuth, completeOnboarding, requestOtp, verifyOtp, continueAsGuest, refreshTokensSucceeded, customerAddressSaved, completeSignup, logout } = authSlice.actions;
 export default authSlice.reducer;

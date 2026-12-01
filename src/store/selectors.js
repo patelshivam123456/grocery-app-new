@@ -66,10 +66,41 @@ export const selectCartTotals = createSelector(
   }
 );
 
-export const selectSelectedAddress = (state) =>
-  state.location.addresses.find((item) => item.id === state.location.selectedAddressId) || null;
+export const selectDeliveryAddresses = createSelector(
+  [(state) => state.location.addresses, (state) => state.auth?.isLoggedIn ? state.auth.customer : null],
+  (addresses, customer) => {
+    const visible = addresses.filter((item) => !item.customerPublicId || item.customerPublicId === customer?.publicId);
+    if (!customer?.publicId || !customer.address || visible.some((item) => item.id === customer.publicId)) return visible;
+    return [{
+      id: customer.publicId,
+      customerPublicId: customer.publicId,
+      label: "Home",
+      line1: customer.address,
+      city: customer.city,
+      state: customer.state,
+      pincode: customer.pinCode,
+      phone: customer.mobileNo
+    }, ...visible];
+  }
+);
+
+export const selectSelectedAddress = (state) => {
+  const addresses = selectDeliveryAddresses(state);
+  return addresses.find((item) => item.id === state.location.selectedAddressId)
+    || addresses.find((item) => item.customerPublicId)
+    || null;
+};
+
+export const selectCheckoutNeedsAddress = (state) =>
+  Boolean(state.auth?.isLoggedIn) && state.auth.customer?.profileCompleted !== true;
 
 export const selectIsLoggedIn = (state) => Boolean(state.auth?.isLoggedIn);
+
+export const selectCustomerName = (state) => {
+  const customer = state.auth?.customer;
+  return [customer?.fullName, customer?.name, customer?.customerName]
+    .find((name) => typeof name === "string" && name.trim())?.trim() || "";
+};
 
 export const selectWalletBalance = (state) => Number(state.user?.wallet) || 0;
 
