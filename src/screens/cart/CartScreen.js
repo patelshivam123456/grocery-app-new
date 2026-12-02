@@ -8,14 +8,14 @@ import EmptyState from "../../components/EmptyState";
 import LoginOtpSheet from "../../components/LoginOtpSheet";
 import SafeRemoteImage from "../../components/SafeRemoteImage";
 import { addToCart, decrementCart, removeFromCart } from "../../store/slices/cartSlice";
-import { FREE_DELIVERY_MIN, selectCartLines, selectCartTotals, selectSelectedAddress, selectWishlistProducts } from "../../store/selectors";
+import { FREE_DELIVERY_MIN, selectCartLines, selectActiveCoupon, selectCartTotals, selectSelectedAddress, selectWishlistProducts } from "../../store/selectors";
 
 export default function CartScreen({ navigation }) {
   const lines = useSelector(selectCartLines);
   const totals = useSelector(selectCartTotals);
   const address = useSelector(selectSelectedAddress);
   const wishlist = useSelector(selectWishlistProducts);
-  const coupon = useSelector((state) => state.cart.coupon);
+  const coupon = useSelector(selectActiveCoupon);
   const isLoggedIn = useSelector((state) => state.auth.isLoggedIn);
   const [loginOpen, setLoginOpen] = React.useState(false);
   const insets = useSafeAreaInsets();
@@ -84,7 +84,7 @@ export default function CartScreen({ navigation }) {
         </Pressable>
 
         {!lines.length ? <EmptyState title="Your cart is empty" subtitle="Your next fresh find is just a tap away." action="Start shopping" onPress={goHome} /> : <>
-          <Pressable accessibilityRole="button" accessibilityLabel="View coupons and offers" onPress={goOffers} style={styles.couponCard}><View style={styles.couponIcon}><Feather name="percent" size={20} color="#71519C" /></View><View style={styles.deliveryCopy}><Text style={styles.couponTitle}>{totals.discount > 0 && coupon ? `${coupon.title} applied` : "Coupons & offers"}</Text><Text style={styles.couponSub}>{totals.discount > 0 ? `You're saving ₹${totals.discount} with this coupon` : "Find a little extra savings for your basket"}</Text></View><Feather name="chevron-right" size={19} color="#71519C" /></Pressable>
+          {isLoggedIn ? <Pressable accessibilityRole="button" accessibilityLabel="View coupons and offers" onPress={goOffers} style={styles.couponCard}><View style={styles.couponIcon}><Feather name="percent" size={20} color="#71519C" /></View><View style={styles.deliveryCopy}><Text style={styles.couponTitle}>{totals.discount > 0 && coupon ? `${coupon.code} applied` : "Coupons & offers"}</Text><Text style={styles.couponSub}>{totals.discount > 0 ? `You're saving ₹${totals.discount} with this coupon` : "Find a little extra savings for your basket"}</Text></View><Feather name="chevron-right" size={19} color="#71519C" /></Pressable> : null}
           <View style={styles.bill}>
             <View style={styles.billHeading}><Feather name="file-text" size={18} color="#344C39" /><Text style={styles.sectionTitle}>Bill details</Text></View>
             <Row label="Item total" value={`₹${totals.subtotal}`} />

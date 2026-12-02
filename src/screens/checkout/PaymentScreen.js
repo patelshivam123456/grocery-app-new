@@ -9,7 +9,7 @@ import { clearCart, setPaymentMethod } from "../../store/slices/cartSlice";
 import { placeOrder } from "../../store/slices/orderSlice";
 import { showToast } from "../../store/slices/appSlice";
 import { debitWalletMoney } from "../../store/slices/userSlice";
-import { selectCartLines, selectCartTotals, selectCheckoutNeedsAddress, selectCustomerName, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
+import { selectCartLines, selectActiveCoupon, selectCartTotals, selectCheckoutNeedsAddress, selectCustomerName, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
 import { colors } from "../../theme/colors";
 import { type } from "../../theme/typography";
 
@@ -27,7 +27,7 @@ export default function PaymentScreen({ navigation }) {
   const customer = useSelector((state) => state.auth.customer);
   const customerName = useSelector(selectCustomerName);
   const userName = useSelector((state) => state.user.name);
-  const activeCoupon = useSelector((state) => state.cart.coupon);
+  const activeCoupon = useSelector(selectActiveCoupon);
   const walletBalance = useSelector(selectVisibleWalletBalance);
   const dispatch = useDispatch();
   const [placingOrder, setPlacingOrder] = React.useState(false);
@@ -78,7 +78,7 @@ export default function PaymentScreen({ navigation }) {
     }
     try {
       setPlacingOrder(true);
-      const paymentResult = await completeCheckoutPayment({ lines, total: totals.total, address, instruction, paymentMethod: effectiveMethod, userMobile: mobile, customer, userName, coupon: activeCoupon, walletAmount });
+      const paymentResult = await completeCheckoutPayment({ lines, total: totals.total, address, instruction, paymentMethod: effectiveMethod, userMobile: mobile, customer, userName, coupon: totals.discount > 0 ? activeCoupon : null, walletAmount });
       if (walletAmount > 0) dispatch(debitWalletMoney(walletAmount));
       dispatch(placeOrder({ lines, total: totals.total, address, instruction, paymentMethod: effectiveMethod, userMobile: mobile, customerName, paymentResult, walletAmount }));
       dispatch(clearCart());

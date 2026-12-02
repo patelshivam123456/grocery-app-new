@@ -7,13 +7,14 @@ import LoginOtpSheet from "../../components/LoginOtpSheet";
 import LocationSheet from "../../components/LocationSheet";
 import SafeRemoteImage from "../../components/SafeRemoteImage";
 import CouponFeedbackModal from "../../components/CouponFeedbackModal";
-import { coupons } from "../../data/mockData";
+import { useCustomerCoupons } from "../../components/CustomerCoupons";
+import { couponApplicationFeedback, couponOrderLabel, couponSavingsLabel } from "../../services/coupons";
 import { completeCheckoutPayment } from "../../services/checkout.service";
 import { addToCart, applyCoupon, clearCart, decrementCart, setPaymentMethod } from "../../store/slices/cartSlice";
 import { placeOrder } from "../../store/slices/orderSlice";
 import { showToast } from "../../store/slices/appSlice";
 import { debitWalletMoney } from "../../store/slices/userSlice";
-import { FREE_DELIVERY_MIN, selectCartLines, selectCartTotals, selectCheckoutNeedsAddress, selectCustomerName, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
+import { FREE_DELIVERY_MIN, selectCartLines, selectActiveCoupon, selectCartTotals, selectCheckoutNeedsAddress, selectCustomerName, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
 
 const paymentMethods = ["UPI", "COD"];
 const validPaymentMethods = [...paymentMethods, "Wallet"];
@@ -24,7 +25,8 @@ export default function CheckoutScreen({ navigation }) {
   const address = useSelector(selectSelectedAddress);
   const instruction = useSelector((state) => state.cart.deliveryInstruction);
   const paymentMethod = useSelector((state) => state.cart.paymentMethod);
-  const activeCoupon = useSelector((state) => state.cart.coupon);
+  const activeCoupon = useSelector(selectActiveCoupon);
+  const coupons = useCustomerCoupons();
   const isLoggedIn = useSelector((state) => state.auth.isLoggedIn);
   const needsAddress = useSelector(selectCheckoutNeedsAddress);
   const userName = useSelector((state) => state.user.name);
@@ -82,7 +84,7 @@ export default function CheckoutScreen({ navigation }) {
     const customerName = selectCustomerName(state);
     try {
       setPlacingOrder(true);
-      const paymentResult = await completeCheckoutPayment({ lines, total: totals.total, address: deliveryAddress, instruction, paymentMethod: effectivePaymentMethod, userMobile: loggedInMobile, customer, userName, coupon: activeCoupon, walletAmount });
+      const paymentResult = await completeCheckoutPayment({ lines, total: totals.total, address: deliveryAddress, instruction, paymentMethod: effectivePaymentMethod, userMobile: loggedInMobile, customer, userName, coupon: totals.discount > 0 ? activeCoupon : null, walletAmount });
       if (walletAmount > 0) dispatch(debitWalletMoney(walletAmount));
       dispatch(placeOrder({ lines, total: totals.total, address: deliveryAddress, instruction, paymentMethod: effectivePaymentMethod, userMobile: loggedInMobile, customerName, paymentResult, walletAmount }));
       dispatch(clearCart());
@@ -114,12 +116,9 @@ export default function CheckoutScreen({ navigation }) {
       dispatch(applyCoupon(null));
       return;
     }
-    if (totals.subtotal < coupon.min) {
-      setCouponFeedback({ type: "unavailable", coupon, remaining: coupon.min - totals.subtotal });
-      return;
-    }
-    dispatch(applyCoupon(coupon));
-    setCouponFeedback({ type: "success", coupon });
+    const feedback = couponApplicationFeedback(coupon, totals.subtotal);
+    if (feedback.type === "success") dispatch(applyCoupon(coupon));
+    setCouponFeedback(feedback);
   };
 
   return (
@@ -162,13 +161,13 @@ export default function CheckoutScreen({ navigation }) {
           ))}
         </Section>
 
-        <Section title="Coupons & offers" icon="percent" tone="purple">
+        {coupons.length > 0 ? <Section title="Coupons & offers" icon="percent" tone="purple">
           <Text style={styles.sectionSubtitle}>A little extra savings for your basket</Text>
           <View style={styles.couponRow}>
-            {coupons.map((coupon, index) => <Coupon key={coupon.id} code={coupon.title} discount={coupon.discount} minimum={coupon.min} warm={index % 2 === 1} active={activeCoupon?.id === coupon.id} onPress={() => chooseCoupon(coupon)} />)}
+            {coupons.map((coupon, index) => <Coupon key={coupon.id} coupon={coupon} warm={index % 2 === 1} active={activeCoupon?.id === coupon.id} onPress={() => chooseCoupon(coupon)} />)}
           </View>
-          {activeCoupon ? <View style={styles.appliedCoupon}><Feather name={totals.discount > 0 ? "check-circle" : "info"} size={13} color="#347448" /><Text style={styles.appliedCouponText}>{totals.discount > 0 ? `${activeCoupon.title} saved you ₹${totals.discount}. Tap again to remove.` : `Add ₹${Math.max(activeCoupon.min - totals.subtotal, 0)} more to use ${activeCoupon.title}. Tap again to remove.`}</Text></View> : null}
-        </Section>
+          {activeCoupon ? <View style={styles.appliedCoupon}><Feather name={totals.discount > 0 ? "check-circle" : "info"} size={13} color="#347448" /><Text style={styles.appliedCouponText}>{totals.discount > 0 ? `${activeCoupon.code} saved you ₹${totals.discount}. Tap again to remove.` : `${activeCoupon.code} applies to orders of ${couponOrderLabel(activeCoupon)}. Tap again to remove.`}</Text></View> : null}
+        </Section> : null}
 
         <Section title="Payment method" icon="credit-card">
           <Pressable accessibilityRole="button" accessibilityLabel="Change payment method" onPress={() => navigation.navigate("Payment")} style={styles.paymentRow}>
@@ -216,7 +215,7 @@ export default function CheckoutScreen({ navigation }) {
           </View>
         </View>
       </Modal>
-      <CouponFeedbackModal feedback={couponFeedback} onClose={() => setCouponFeedback(null)} buttonLabel="Back to checkout" />
+      <CouponFeedbackModal feedback={coupons.includes(couponFeedback?.coupon) ? couponFeedback : null} onClose={() => setCouponFeedback(null)} buttonLabel="Back to checkout" />
       <LoginOtpSheet visible={loginOpen} onClose={() => setLoginOpen(false)} onSuccess={placeOrderNow} />
       <LocationSheet visible={addressOpen} onClose={() => setAddressOpen(false)} requireAddress />
     </SafeAreaView>
@@ -227,8 +226,9 @@ function Section({ title, icon, detail, tone, children }) {
   return <View style={styles.card}><View style={styles.sectionHeading}><View style={[styles.sectionIcon, tone === "purple" && styles.purpleIcon]}><Feather name={icon} size={16} color={tone === "purple" ? "#79549B" : "#498056"} /></View><Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>{detail ? <Text style={styles.sectionDetail}>{detail}</Text> : null}</View>{children}</View>;
 }
 
-function Coupon({ code, discount, minimum, active, warm, onPress }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${active ? "Remove" : "Apply"} coupon ${code}`} onPress={onPress} style={[styles.coupon, warm && styles.couponWarm, active && styles.couponActive]}><View style={styles.couponTop}><Feather name="percent" size={13} color={warm ? "#C37530" : "#498056"} /><Text style={styles.couponFlat}>FLAT</Text></View><Text style={[styles.couponDiscount, warm && styles.couponDiscountWarm]}>₹{discount} OFF</Text><Text style={styles.couponDetail}>On orders of ₹{minimum}+</Text><View style={styles.couponBottom}><Text style={styles.couponCode}>{code}</Text><Feather name={active ? "check-circle" : "plus-circle"} size={16} color="#347448" /></View><Text style={styles.couponAction}>{active ? "Applied · tap to remove" : "Tap to apply"}</Text></Pressable>;
+function Coupon({ coupon, active, warm, onPress }) {
+  const { code, discountType } = coupon;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${active ? "Remove" : "Apply"} coupon ${code}`} onPress={onPress} style={[styles.coupon, warm && styles.couponWarm, active && styles.couponActive]}><View style={styles.couponTop}><Feather name="percent" size={13} color={warm ? "#C37530" : "#498056"} /><Text style={styles.couponFlat}>{discountType === "PERCENTAGE" ? "OFFER" : "FLAT"}</Text></View><Text style={[styles.couponDiscount, warm && styles.couponDiscountWarm]}>{couponSavingsLabel(coupon)} OFF</Text><Text style={styles.couponDetail}>On orders of {couponOrderLabel(coupon)}</Text><View style={styles.couponBottom}><Text style={styles.couponCode}>{code}</Text><Feather name={active ? "check-circle" : "plus-circle"} size={16} color="#347448" /></View><Text style={styles.couponAction}>{active ? "Applied · tap to remove" : "Tap to apply"}</Text></Pressable>;
 }
 
 function BillRow({ label, value, positive }) {

@@ -4,26 +4,23 @@ import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FREE_DELIVERY_MIN } from "../store/selectors";
 
-const bonusOffers = [
-  { title: "Unlock extra ₹50 OFF", threshold: 899 },
-  { title: "Unlock extra ₹100 OFF", threshold: 1499 },
-  { title: "Unlock extra ₹150 OFF", threshold: 2099 },
-  { title: "Unlock extra ₹200 OFF", threshold: 2699 }
-];
+import { useCustomerCoupons } from "./CustomerCoupons";
+import { couponDiscount, couponOrderLabel, couponSavingsLabel } from "../services/coupons";
 
 export default function UnlockFreeDeliveryBottomSheet({ visible, onClose, subtotal = 0 }) {
   const insets = useSafeAreaInsets();
   const amount = Math.max(Number(subtotal) || 0, 0);
+  const coupons = useCustomerCoupons();
   const offers = [
     { title: "Free delivery", threshold: FREE_DELIVERY_MIN },
-    ...bonusOffers
+    ...coupons.map((coupon) => ({ coupon, title: `${couponSavingsLabel(coupon)} off · ${coupon.code}`, threshold: coupon.min }))
   ].map((offer) => {
     const remaining = Math.max(offer.threshold - amount, 0);
     return {
       ...offer,
-      active: remaining === 0,
+      active: offer.coupon ? couponDiscount(offer.coupon, amount) > 0 : remaining === 0,
       remaining,
-      progress: Math.min(amount / offer.threshold, 1)
+      progress: offer.threshold ? Math.min(amount / offer.threshold, 1) : 1
     };
   });
 
@@ -50,7 +47,7 @@ export default function UnlockFreeDeliveryBottomSheet({ visible, onClose, subtot
                       <Text style={styles.offerTitle}>{offer.active && index === 0 ? "Free delivery unlocked" : offer.title}</Text>
                       <View style={[styles.status, offer.active && styles.statusActive]}><Feather name={offer.active ? "check-circle" : "lock"} size={11} color={offer.active ? "#237344" : "#8B938A"} /><Text style={[styles.statusText, offer.active && styles.statusTextActive]}>{offer.active ? "Unlocked" : "Locked"}</Text></View>
                     </View>
-                    <Text style={styles.offerSub}>{offer.active ? "You're all set — this milestone is unlocked" : `Add ₹${offer.remaining} more to your basket`}</Text>
+                    <Text style={styles.offerSub}>{offer.coupon ? `On orders of ${couponOrderLabel(offer.coupon)}` : offer.active ? "You're all set — this milestone is unlocked" : `Add ₹${offer.remaining} more to your basket`}</Text>
                     <View accessible accessibilityRole="progressbar" accessibilityLabel={`${offer.title} progress`} accessibilityValue={{ min: 0, max: offer.threshold, now: Math.min(amount, offer.threshold) }} style={styles.progress}><View style={[styles.progressFill, { width: `${offer.progress * 100}%` }]} /></View>
                   </View>
                 </View>

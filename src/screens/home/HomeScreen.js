@@ -11,10 +11,11 @@ import SafeRemoteImage from "../../components/SafeRemoteImage";
 import CouponFeedbackModal from "../../components/CouponFeedbackModal";
 import CommerceBottomStack from "../../components/CommerceBottomStack";
 import UnlockFreeDeliveryBottomSheet from "../../components/UnlockFreeDeliveryBottomSheet";
-import { FREE_DELIVERY_MIN, selectCartTotals, selectIsLoggedIn, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
+import { FREE_DELIVERY_MIN, selectActiveCoupon, selectCartTotals, selectIsLoggedIn, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
 import { fetchCatalog } from "../../store/slices/productSlice";
 import { applyCoupon } from "../../store/slices/cartSlice";
-import { coupons } from "../../data/mockData";
+import { useCustomerCoupons } from "../../components/CustomerCoupons";
+import { couponApplicationFeedback, couponOrderLabel, couponSavingsLabel } from "../../services/coupons";
 import { HOME_COLLECTIONS, SEASONAL_COLLECTIONS, EXPLORE_COLLECTIONS, productsForCollection, buyAgainProducts, featuredProducts, curatedProducts } from "../../services/homeCollections";
 import { colors } from "../../theme/colors";
 import useReducedMotion from "../../hooks/useReducedMotion";
@@ -81,7 +82,8 @@ export default function HomeScreen({ navigation }) {
   const orders = useSelector((state) => state.orders.items);
   const mobile = useSelector((state) => state.auth.mobile);
   const wishlistIds = useSelector((state) => state.wishlist.ids);
-  const activeCoupon = useSelector((state) => state.cart.coupon);
+  const activeCoupon = useSelector(selectActiveCoupon);
+  const coupons = useCustomerCoupons();
   const address = useSelector(selectSelectedAddress);
   const isLoggedIn = useSelector(selectIsLoggedIn);
   const walletBalance = useSelector(selectVisibleWalletBalance);
@@ -116,13 +118,14 @@ export default function HomeScreen({ navigation }) {
   }, [navigation]);
   const openQuick = React.useCallback((product) => setQuickProduct(product), []);
   const openOffers = () => navigation.getParent()?.getParent()?.navigate("Offers");
+  const keepShopping = () => {
+    setCouponFeedback(null);
+    navigation.getParent()?.navigate("Categories", { screen: "ProductList", params: { title: "All products", categoryIds: [] } });
+  };
   const useCoupon = (coupon) => {
-    if (totals.subtotal < coupon.min) {
-      setCouponFeedback({ type: "unavailable", coupon, remaining: coupon.min - totals.subtotal });
-      return;
-    }
-    dispatch(applyCoupon(coupon));
-    setCouponFeedback({ type: "success", coupon });
+    const feedback = couponApplicationFeedback(coupon, totals.subtotal);
+    if (feedback.type === "success") dispatch(applyCoupon(coupon));
+    setCouponFeedback(feedback);
   };
 
   return (
@@ -254,7 +257,7 @@ export default function HomeScreen({ navigation }) {
           <Feather name="chevron-right" size={18} color="#277344" />
         </Pressable>
 
-        <View style={styles.couponsSection}>
+        {coupons.length > 0 ? <View style={styles.couponsSection}>
           <View style={styles.couponHeading}>
             <View style={styles.couponHeadingBadge}><Ionicons name="settings-sharp" size={28} color="#0CAE58" /><View style={styles.couponBadgeIcon}><Feather name="percent" size={14} color="#FFFFFF" /></View></View>
             <Text accessibilityRole="header" style={styles.couponHeadingTitle}>Coupons & Offers</Text>
@@ -265,14 +268,14 @@ export default function HomeScreen({ navigation }) {
               const applied = activeCoupon?.id === coupon.id;
               const warm = index % 2 === 1;
               return (
-                <Pressable key={coupon.id} accessibilityRole="button" accessibilityLabel={`${applied ? "Applied" : "Apply"} coupon ${coupon.title}`} accessibilityHint={`₹${coupon.discount} off on orders of ₹${coupon.min} or more`} disabled={applied} onPress={() => useCoupon(coupon)} style={[styles.couponCard, warm && styles.couponCardWarm, applied && styles.couponApplied]}>
+                <Pressable key={coupon.id} accessibilityRole="button" accessibilityLabel={`${applied ? "Applied" : "Apply"} coupon ${coupon.code}`} accessibilityHint={`${couponSavingsLabel(coupon)} off on orders of ${couponOrderLabel(coupon)}`} disabled={applied} onPress={() => useCoupon(coupon)} style={[styles.couponCard, warm && styles.couponCardWarm, applied && styles.couponApplied]}>
                   <View pointerEvents="none" style={[styles.couponGlow, warm && styles.couponGlowWarm]} />
                   <Image source={warm ? require("../../../assets/coupon-grocery-bag.png") : require("../../../assets/coupon-grocery-basket.png")} style={styles.couponArt} resizeMode="contain" accessibilityIgnoresInvertColors />
-                  <View style={[styles.couponFlatPill, warm && styles.couponFlatPillWarm]}><Text style={styles.couponFlat}>{applied ? "APPLIED ✓" : "FLAT"}</Text></View>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.couponSavings, warm && styles.couponSavingsWarm]}>₹{coupon.discount} OFF</Text>
-                  <Text style={styles.couponTerms}>On orders of ₹{coupon.min}+</Text>
+                  <View style={[styles.couponFlatPill, warm && styles.couponFlatPillWarm]}><Text style={styles.couponFlat}>{applied ? "APPLIED ✓" : coupon.discountType === "PERCENTAGE" ? "OFFER" : "FLAT"}</Text></View>
+                  <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.couponSavings, warm && styles.couponSavingsWarm]}>{couponSavingsLabel(coupon)} OFF</Text>
+                  <Text style={styles.couponTerms}>On orders of {couponOrderLabel(coupon)}</Text>
                   <View style={styles.couponCodePanel}>
-                    <View style={styles.couponCodeCopy}><Text style={styles.couponCodeLabel}>{applied ? "Applied" : "Use code"}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={[styles.couponCode, warm && styles.couponCodeWarm]}>{coupon.title}</Text></View>
+                    <View style={styles.couponCodeCopy}><Text style={styles.couponCodeLabel}>{applied ? "Applied" : "Use code"}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={[styles.couponCode, warm && styles.couponCodeWarm]}>{coupon.code}</Text></View>
                     <Feather name={applied ? "check-circle" : "arrow-right-circle"} size={17} color={warm ? "#A84717" : "#165B35"} />
                   </View>
                   <View pointerEvents="none" style={styles.couponPerforation}>{Array.from({ length: 22 }, (_, dot) => <View key={dot} style={styles.couponPerforationDot} />)}</View>
@@ -293,7 +296,7 @@ export default function HomeScreen({ navigation }) {
               <Feather name="chevron-right" size={17} color="#63428D" />
             </Pressable>
           </View>
-        </View>
+        </View> : null}
 
         <ProductGridSection title="Buy Again" subtitle="Your past favourites, ready for another round" products={purchased} onPress={goProduct} onViewDetails={openQuick} onSeeAll={openProductsSection} showEmpty emptyEmoji="🛍️" emptyMessage="Your previous purchases will appear here after your first order." onExplore={openCategories} />
         <ProductGridSection {...collections[0]} onPress={goProduct} onViewDetails={openQuick} onSeeAll={openProductsSection} showEmpty onExplore={openCategories} />
@@ -319,7 +322,7 @@ export default function HomeScreen({ navigation }) {
       </MotionVisibility>
       <CommerceBottomStack navigation={navigation} onHeightChange={setDockHeight} />
       <UnlockFreeDeliveryBottomSheet visible={offersOpen} onClose={() => setOffersOpen(false)} subtotal={totals.subtotal} />
-      <CouponFeedbackModal feedback={couponFeedback} onClose={() => setCouponFeedback(null)} buttonLabel="Keep shopping" />
+      <CouponFeedbackModal feedback={coupons.includes(couponFeedback?.coupon) ? couponFeedback : null} onClose={() => setCouponFeedback(null)} onAction={keepShopping} />
       <LocationSheet visible={locationOpen} onClose={() => setLocationOpen(false)} />
       <ProductQuickViewSheet
         visible={!!quickProduct}

@@ -67,16 +67,17 @@ test("cart quantity and product price changes recompute totals", () => {
 
 test("variant prices and eligible coupons retain the existing calculations", () => {
   const state = makeState();
+  state.auth = { isLoggedIn: true, mobile: "self" };
   state.cart = {
     items: { "apple::2 kg": 2 },
     units: { "apple::2 kg": { label: "2 kg", price: 150, mrp: 180 } },
-    coupon: { id: "SAVE50", min: 299, discount: 50 }
+    coupon: { code: "SAVE50", owner: "self", min: 299, discount: 50 }
   };
   const lines = selectCartLines(state);
   assert.equal(lines[0].product.quantity, "2 kg");
   assert.equal(lines[0].lineTotal, 300);
   assert.deepEqual(selectCartTotals(state), { subtotal: 300, delivery: 0, platform: 7, discount: 50, total: 257, count: 2 });
-  const ineligible = { ...state, cart: { ...state.cart, coupon: { min: 500, discount: 100 } } };
+  const ineligible = { ...state, cart: { ...state.cart, coupon: { ...state.cart.coupon, min: 500, discount: 100 } } };
   assert.strictEqual(selectCartLines(ineligible), lines);
   assert.equal(selectCartTotals(ineligible).discount, 0);
 });
@@ -88,4 +89,25 @@ test("empty carts and unavailable catalog products are handled consistently", ()
   const empty = {};
   assert.strictEqual(selectCartLines(empty), selectCartLines({}));
   assert.strictEqual(selectCartTotals(empty), selectCartTotals({}));
+});
+
+
+test("percentage coupons respect the cap, order bounds, validity and customer", () => {
+  const state = makeState();
+  state.auth = { isLoggedIn: true, mobile: "self" };
+  state.cart.coupon = {
+    code: "OFF10", owner: "self", min: 500, max: 600,
+    discountType: "PERCENTAGE", discount: 10, maxDiscount: 10
+  };
+  const atQuantity = (qty) => ({ ...state, cart: { ...state.cart, items: { apple: qty } } });
+  const eligible = atQuantity(15);
+  assert.equal(selectCartTotals(eligible).discount, 10);
+  assert.equal(selectCartTotals(atQuantity(12)).discount, 0);
+  assert.equal(selectCartTotals(atQuantity(16)).discount, 0);
+  assert.equal(selectCartTotals({ ...eligible, auth: { ...state.auth, isLoggedIn: false } }).discount, 0);
+  assert.equal(selectCartTotals({ ...eligible, auth: { ...state.auth, mobile: "other" } }).discount, 0);
+  assert.equal(selectCartTotals({
+    ...eligible,
+    cart: { ...eligible.cart, coupon: { ...eligible.cart.coupon, expiresAt: "2000-01-01T00:00:00Z" } }
+  }).discount, 0);
 });

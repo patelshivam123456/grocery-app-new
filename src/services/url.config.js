@@ -17,6 +17,7 @@ export const API_ENDPOINTS = {
   },
   order: {
     create: "/e-comm-admin/order/v1/create",
+    customerCoupons: "/orders/coupon/v1/customer-coupon",
     checkout: "/orders/order/v1/checkout"
   },
   payment: {

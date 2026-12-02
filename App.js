@@ -7,6 +7,7 @@ import GroceryIntroAnimation from "./src/components/GroceryIntroAnimation";
 import { store } from "./src/store";
 import { hydrateApp } from "./src/store/bootstrap";
 import { markOrderDelivered } from "./src/store/slices/orderSlice";
+import CustomerCoupons from "./src/components/CustomerCoupons";
 import RootNavigator from "./src/navigation/RootNavigator";
 
 const DELIVERY_COMPLETE_DELAY_MS = 30000;
@@ -50,7 +51,9 @@ function Bootstrap() {
   return (
     <NavigationContainer>
       <OrderDeliveryTimer />
-      <RootNavigator />
+      <CustomerCoupons>
+        <RootNavigator />
+      </CustomerCoupons>
     </NavigationContainer>
   );
 }

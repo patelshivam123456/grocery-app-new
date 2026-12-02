@@ -20,6 +20,7 @@ const Drawer = createDrawerNavigator();
 
 function DrawerContent(props) {
   const dispatch = useDispatch();
+  const isLoggedIn = useSelector((state) => state.auth.isLoggedIn);
   const user = useSelector((state) => state.user);
   const go = (screen, params) => props.navigation.navigate("Tabs", { screen, params });
   const item = (label, icon, onPress, danger = false) => (
@@ -47,7 +48,7 @@ function DrawerContent(props) {
         {item("Wishlist", "heart", () => props.navigation.navigate("Wishlist"))}
         {item("Addresses", "map-pin", () => props.navigation.navigate("Addresses"))}
         {item("Wallet", "wallet", () => props.navigation.navigate("Wallet"))}
-        {item("Offers", "tag", () => props.navigation.navigate("Offers"))}
+        {isLoggedIn ? item("Offers", "tag", () => props.navigation.navigate("Offers")) : null}
         {item("Customer Support", "help-circle", () => props.navigation.navigate("Support"))}
         {item("Settings", "settings", () => props.navigation.navigate("Settings"))}
         {item("Logout", "log-out", () => dispatch(logout()), true)}

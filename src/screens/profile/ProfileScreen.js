@@ -45,6 +45,7 @@ export default function ProfileScreen({ navigation }) {
   const openLogin = () => { pendingAction.current = null; setLoginOpen(true); };
   const openOrders = () => accountAction(() => navigation.getParent()?.navigate("Orders", { screen: "OrdersHome" }));
   const openWishlist = () => accountAction(() => navigation.getParent()?.getParent()?.navigate("Wishlist"));
+  const openCoupons = () => navigation.getParent()?.getParent()?.navigate("Offers");
   const openWallet = () => accountAction(() => navigation.navigate("Wallet"));
   const editProfile = () => accountAction(() => navigation.navigate("EditProfile"));
   const openBirthday = () => accountAction(() => { setBirthday(user.birthday || ""); setDateError(""); setBirthdayOpen(true); });
@@ -108,6 +109,7 @@ export default function ProfileScreen({ navigation }) {
               <AccountRow icon="map-pin" title="Saved addresses" subtitle="Manage your delivery locations" onPress={() => accountAction(() => navigation.navigate("Addresses"))} />
               <AccountRow icon="user" title="Personal details" subtitle="Name, photo and email" onPress={editProfile} divider />
               <AccountRow icon="calendar" title="Birthday" subtitle={isLoggedIn && user.birthday ? user.birthday : "Add your birthday · optional"} onPress={openBirthday} divider />
+              {isLoggedIn ? <AccountRow icon="tag" title="Coupons" subtitle="View available coupons" onPress={openCoupons} divider /> : null}
             </View>
           </View>
 

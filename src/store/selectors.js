@@ -1,4 +1,5 @@
 import { createSelector } from "@reduxjs/toolkit";
+import { couponDiscount } from "../services/coupons.js";
 
 const EMPTY_CART = Object.freeze({});
 const EMPTY_PRODUCTS = Object.freeze([]);
@@ -48,13 +49,18 @@ export const selectCartLines = createSelector(
     .filter(Boolean)
 );
 
+export const selectActiveCoupon = (state) => {
+  const coupon = state.cart?.coupon;
+  return state.auth?.isLoggedIn && coupon?.code && coupon.owner === state.auth.mobile ? coupon : null;
+};
+
 export const selectCartTotals = createSelector(
-  [selectCartLines, (state) => state.cart?.coupon],
+  [selectCartLines, selectActiveCoupon],
   (lines, coupon) => {
     const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
     const delivery = subtotal >= FREE_DELIVERY_MIN || subtotal === 0 ? 0 : 25;
     const platform = subtotal ? 7 : 0;
-    const discount = coupon && subtotal >= coupon.min ? coupon.discount : 0;
+    const discount = couponDiscount(coupon, subtotal);
     return {
       subtotal,
       delivery,

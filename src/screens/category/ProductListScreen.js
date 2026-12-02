@@ -262,7 +262,7 @@ export default function ProductListScreen({ route, navigation }) {
   const [filterGroup, setFilterGroup] = React.useState("Type");
   const [selectedFilters, setSelectedFilters] = React.useState([]);
   const [quickProduct, setQuickProduct] = React.useState(null);
-  const openedCategoryIds = categoryIds.length ? categoryIds : category?.id ? [category.id] : [];
+  const openedCategoryIds = Array.isArray(params.categoryIds) || categoryIds.length ? categoryIds : category?.id ? [category.id] : [];
   const openedSubcategory = React.useMemo(() => {
     const nestedSubcategory = categories
       .flatMap((item) => item.subcategories || [])

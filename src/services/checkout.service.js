@@ -49,7 +49,7 @@ function createCheckoutPayload(input, order) {
     totalItems: productVariantAndItemMap.length,
     totalCost: order.amount,
     orderStatus: "created",
-    couponCode: input.coupon?.title || input.coupon?.code || ""
+    couponCode: input.coupon?.code || input.coupon?.title || ""
   };
 }
 

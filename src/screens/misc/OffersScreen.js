@@ -4,26 +4,32 @@ import CouponFeedbackModal from "../../components/CouponFeedbackModal";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDispatch, useSelector } from "react-redux";
-import { coupons } from "../../data/mockData";
+import { useCustomerCoupons } from "../../components/CustomerCoupons";
+import { couponApplicationFeedback, couponOrderLabel, couponSavingsLabel } from "../../services/coupons";
 import { applyCoupon } from "../../store/slices/cartSlice";
-import { selectCartTotals } from "../../store/selectors";
+import { selectActiveCoupon, selectCartTotals } from "../../store/selectors";
 import { colors } from "../../theme/colors";
 import { type } from "../../theme/typography";
 
 export default function OffersScreen({ navigation }) {
   const dispatch = useDispatch();
   const totals = useSelector(selectCartTotals);
-  const activeCoupon = useSelector((state) => state.cart.coupon);
+  const activeCoupon = useSelector(selectActiveCoupon);
+  const coupons = useCustomerCoupons();
   const insets = useSafeAreaInsets();
   const [couponFeedback, setCouponFeedback] = React.useState(null);
   const goBack = () => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.("Tabs", { screen: "Home" }));
+  const keepShopping = () => {
+    setCouponFeedback(null);
+    navigation.navigate("Tabs", {
+      screen: "Categories",
+      params: { screen: "ProductList", params: { title: "All products", categoryIds: [] } }
+    });
+  };
   const useCoupon = (coupon) => {
-    if (totals.subtotal < coupon.min) {
-      setCouponFeedback({ type: "unavailable", coupon, remaining: coupon.min - totals.subtotal });
-      return;
-    }
-    dispatch(applyCoupon(coupon));
-    setCouponFeedback({ type: "success", coupon });
+    const feedback = couponApplicationFeedback(coupon, totals.subtotal);
+    if (feedback.type === "success") dispatch(applyCoupon(coupon));
+    setCouponFeedback(feedback);
   };
 
   return (
@@ -42,9 +48,9 @@ export default function OffersScreen({ navigation }) {
           const active = activeCoupon?.id === coupon.id;
           return (
             <View key={coupon.id} style={[styles.offer, active && styles.offerActive]}>
-              <Text style={styles.code}>{coupon.title}</Text>
-              <Text style={styles.title}>Get ₹{coupon.discount} off</Text>
-              <Text style={styles.sub}>Valid on cart value above ₹{coupon.min}.</Text>
+              <Text style={styles.code}>{coupon.code}</Text>
+              <Text style={styles.title}>{coupon.title === coupon.code ? `Get ${couponSavingsLabel(coupon)} off` : `${coupon.title} · ${couponSavingsLabel(coupon)} off`}</Text>
+              <Text style={styles.sub}>On orders of {couponOrderLabel(coupon)}.{coupon.maxDiscount != null ? ` Max savings ₹${coupon.maxDiscount}.` : ""}</Text>
               <Pressable onPress={() => useCoupon(coupon)} style={[styles.apply, active && styles.applyActive]}>
                 <Text style={[styles.applyText, active && styles.applyTextActive]}>{active ? "Applied" : "Apply offer"}</Text>
               </Pressable>
@@ -52,7 +58,7 @@ export default function OffersScreen({ navigation }) {
           );
         })}
       </ScrollView>
-      <CouponFeedbackModal feedback={couponFeedback} onClose={() => setCouponFeedback(null)} buttonLabel="Keep shopping" />
+      <CouponFeedbackModal feedback={coupons.includes(couponFeedback?.coupon) ? couponFeedback : null} onClose={() => setCouponFeedback(null)} onAction={keepShopping} />
     </SafeAreaView>
   );
 }
