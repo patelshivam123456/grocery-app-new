@@ -9,7 +9,6 @@ export async function fetchCustomerCoupons(owner, signal) {
     code: coupon.code,
     title: coupon.title || coupon.code,
     min: coupon.minOrderAmount ?? 0,
-    max: coupon.maxOrderAmount,
     discount: coupon.discountValue,
     discountType: coupon.discountType,
     maxDiscount: coupon.maxDiscount,

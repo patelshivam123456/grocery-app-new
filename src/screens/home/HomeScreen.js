@@ -11,11 +11,10 @@ import SafeRemoteImage from "../../components/SafeRemoteImage";
 import CouponFeedbackModal from "../../components/CouponFeedbackModal";
 import CommerceBottomStack from "../../components/CommerceBottomStack";
 import UnlockFreeDeliveryBottomSheet from "../../components/UnlockFreeDeliveryBottomSheet";
-import { FREE_DELIVERY_MIN, selectActiveCoupon, selectCartTotals, selectIsLoggedIn, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
+import { FREE_DELIVERY_MIN, selectCartTotals, selectIsLoggedIn, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
 import { fetchCatalog } from "../../store/slices/productSlice";
-import { applyCoupon } from "../../store/slices/cartSlice";
-import { useCustomerCoupons } from "../../components/CustomerCoupons";
-import { couponApplicationFeedback, couponOrderLabel, couponSavingsLabel } from "../../services/coupons";
+import { useCouponActions, useCustomerCoupons } from "../../components/CustomerCoupons";
+import { couponOrderLabel, couponSavingsLabel, isPercentageCoupon } from "../../services/coupons";
 import { HOME_COLLECTIONS, SEASONAL_COLLECTIONS, EXPLORE_COLLECTIONS, productsForCollection, buyAgainProducts, featuredProducts, curatedProducts } from "../../services/homeCollections";
 import { colors } from "../../theme/colors";
 import useReducedMotion from "../../hooks/useReducedMotion";
@@ -36,7 +35,7 @@ export default function HomeScreen({ navigation }) {
   const [showBackToTop, setShowBackToTop] = React.useState(false);
   const [locationOpen, setLocationOpen] = React.useState(false);
   const [offersOpen, setOffersOpen] = React.useState(false);
-  const [couponFeedback, setCouponFeedback] = React.useState(null);
+  const { activeCoupon, couponDisabled, chooseCoupon, couponFeedback, setCouponFeedback } = useCouponActions();
   const [quickProduct, setQuickProduct] = React.useState(null);
   const [dockHeight, setDockHeight] = React.useState(76);
   const cancelScrollAnimation = React.useCallback(() => {
@@ -82,7 +81,6 @@ export default function HomeScreen({ navigation }) {
   const orders = useSelector((state) => state.orders.items);
   const mobile = useSelector((state) => state.auth.mobile);
   const wishlistIds = useSelector((state) => state.wishlist.ids);
-  const activeCoupon = useSelector(selectActiveCoupon);
   const coupons = useCustomerCoupons();
   const address = useSelector(selectSelectedAddress);
   const isLoggedIn = useSelector(selectIsLoggedIn);
@@ -121,11 +119,6 @@ export default function HomeScreen({ navigation }) {
   const keepShopping = () => {
     setCouponFeedback(null);
     navigation.getParent()?.navigate("Categories", { screen: "ProductList", params: { title: "All products", categoryIds: [] } });
-  };
-  const useCoupon = (coupon) => {
-    const feedback = couponApplicationFeedback(coupon, totals.subtotal);
-    if (feedback.type === "success") dispatch(applyCoupon(coupon));
-    setCouponFeedback(feedback);
   };
 
   return (
@@ -267,15 +260,16 @@ export default function HomeScreen({ navigation }) {
             {coupons.map((coupon, index) => {
               const applied = activeCoupon?.id === coupon.id;
               const warm = index % 2 === 1;
+              const disabled = couponDisabled(coupon);
               return (
-                <Pressable key={coupon.id} accessibilityRole="button" accessibilityLabel={`${applied ? "Applied" : "Apply"} coupon ${coupon.code}`} accessibilityHint={`${couponSavingsLabel(coupon)} off on orders of ${couponOrderLabel(coupon)}`} disabled={applied} onPress={() => useCoupon(coupon)} style={[styles.couponCard, warm && styles.couponCardWarm, applied && styles.couponApplied]}>
+                <Pressable key={coupon.id} accessibilityRole="button" accessibilityLabel={`${applied ? "Remove" : "Apply"} coupon ${coupon.code}`} accessibilityHint={`${couponSavingsLabel(coupon)} off on orders of ${couponOrderLabel(coupon)}`} disabled={disabled} accessibilityState={{ disabled }} onPress={() => chooseCoupon(coupon)} style={[styles.couponCard, warm && styles.couponCardWarm, applied && styles.couponApplied, disabled && styles.couponDisabled]}>
                   <View pointerEvents="none" style={[styles.couponGlow, warm && styles.couponGlowWarm]} />
                   <Image source={warm ? require("../../../assets/coupon-grocery-bag.png") : require("../../../assets/coupon-grocery-basket.png")} style={styles.couponArt} resizeMode="contain" accessibilityIgnoresInvertColors />
-                  <View style={[styles.couponFlatPill, warm && styles.couponFlatPillWarm]}><Text style={styles.couponFlat}>{applied ? "APPLIED ✓" : coupon.discountType === "PERCENTAGE" ? "OFFER" : "FLAT"}</Text></View>
+                  <View style={[styles.couponFlatPill, warm && !applied && styles.couponFlatPillWarm]}><Text style={styles.couponFlat}>{applied ? "APPLIED ✓" : isPercentageCoupon(coupon) ? "OFFER" : "FLAT"}</Text></View>
                   <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.couponSavings, warm && styles.couponSavingsWarm]}>{couponSavingsLabel(coupon)} OFF</Text>
                   <Text style={styles.couponTerms}>On orders of {couponOrderLabel(coupon)}</Text>
                   <View style={styles.couponCodePanel}>
-                    <View style={styles.couponCodeCopy}><Text style={styles.couponCodeLabel}>{applied ? "Applied" : "Use code"}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={[styles.couponCode, warm && styles.couponCodeWarm]}>{coupon.code}</Text></View>
+                    <View style={styles.couponCodeCopy}><Text style={[styles.couponCodeLabel, applied && styles.couponRemove]}>{applied ? "Remove" : disabled ? "Unavailable" : "Use code"}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={[styles.couponCode, warm && styles.couponCodeWarm]}>{coupon.code}</Text></View>
                     <Feather name={applied ? "check-circle" : "arrow-right-circle"} size={17} color={warm ? "#A84717" : "#165B35"} />
                   </View>
                   <View pointerEvents="none" style={styles.couponPerforation}>{Array.from({ length: 22 }, (_, dot) => <View key={dot} style={styles.couponPerforationDot} />)}</View>
@@ -443,6 +437,7 @@ const styles = StyleSheet.create({
   couponRail: { paddingHorizontal: 16, flexDirection: "row", flexWrap: "wrap", gap: 12 },
   couponCard: { flexGrow: 1, flexBasis: "45%", minWidth: 130, height: 100, borderRadius: 13, borderWidth: 1, borderColor: "#DBF0D1", backgroundColor: "#D9F7C9", padding: 8, overflow: "hidden", position: "relative" },
   couponCardWarm: { backgroundColor: "#FFF0C9", borderColor: "#F7E5B4" },
+  couponDisabled: { opacity: 0.6 },
   couponApplied: { borderColor: "#20994F", borderWidth: 2 },
   couponGlow: { position: "absolute", width: 170, height: 170, borderRadius: 85, top: -55, left: -35, backgroundColor: "#EEFFE6" },
   couponGlowWarm: { backgroundColor: "#FFFAE8" },
@@ -456,6 +451,7 @@ const styles = StyleSheet.create({
   couponCodePanel: { position: "absolute", left: 8, bottom: 7, width: "70%", minHeight: 28, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 7, backgroundColor: "rgba(255,255,255,0.96)" },
   couponCodeCopy: { flex: 1, minWidth: 0 },
   couponCodeLabel: { color: "#7A837A", fontSize: 6, marginBottom: 1 },
+  couponRemove: { color: "#B42318", fontWeight: "800" },
   couponCode: { color: "#17603A", fontSize: 11, fontWeight: "900" },
   couponCodeWarm: { color: "#D95008" },
   couponPerforation: { position: "absolute", bottom: -3, left: 0, right: 0, flexDirection: "row", justifyContent: "space-around" },

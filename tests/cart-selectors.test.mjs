@@ -92,7 +92,7 @@ test("empty carts and unavailable catalog products are handled consistently", ()
 });
 
 
-test("percentage coupons respect the cap, order bounds, validity and customer", () => {
+test("percentage coupons apply the full rate and respect minimum subtotal, validity and customer", () => {
   const state = makeState();
   state.auth = { isLoggedIn: true, mobile: "self" };
   state.cart.coupon = {
@@ -100,10 +100,9 @@ test("percentage coupons respect the cap, order bounds, validity and customer", 
     discountType: "PERCENTAGE", discount: 10, maxDiscount: 10
   };
   const atQuantity = (qty) => ({ ...state, cart: { ...state.cart, items: { apple: qty } } });
-  const eligible = atQuantity(15);
-  assert.equal(selectCartTotals(eligible).discount, 10);
+  const eligible = atQuantity(16);
+  assert.equal(selectCartTotals(eligible).discount, 64);
   assert.equal(selectCartTotals(atQuantity(12)).discount, 0);
-  assert.equal(selectCartTotals(atQuantity(16)).discount, 0);
   assert.equal(selectCartTotals({ ...eligible, auth: { ...state.auth, isLoggedIn: false } }).discount, 0);
   assert.equal(selectCartTotals({ ...eligible, auth: { ...state.auth, mobile: "other" } }).discount, 0);
   assert.equal(selectCartTotals({

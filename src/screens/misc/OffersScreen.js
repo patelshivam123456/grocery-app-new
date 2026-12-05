@@ -3,21 +3,15 @@ import { Feather } from "@expo/vector-icons";
 import CouponFeedbackModal from "../../components/CouponFeedbackModal";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useDispatch, useSelector } from "react-redux";
-import { useCustomerCoupons } from "../../components/CustomerCoupons";
-import { couponApplicationFeedback, couponOrderLabel, couponSavingsLabel } from "../../services/coupons";
-import { applyCoupon } from "../../store/slices/cartSlice";
-import { selectActiveCoupon, selectCartTotals } from "../../store/selectors";
+import { useCouponActions, useCustomerCoupons } from "../../components/CustomerCoupons";
+import { couponOrderLabel, couponSavingsLabel, isPercentageCoupon } from "../../services/coupons";
 import { colors } from "../../theme/colors";
 import { type } from "../../theme/typography";
 
 export default function OffersScreen({ navigation }) {
-  const dispatch = useDispatch();
-  const totals = useSelector(selectCartTotals);
-  const activeCoupon = useSelector(selectActiveCoupon);
   const coupons = useCustomerCoupons();
   const insets = useSafeAreaInsets();
-  const [couponFeedback, setCouponFeedback] = React.useState(null);
+  const { activeCoupon, couponDisabled, chooseCoupon, couponFeedback, setCouponFeedback } = useCouponActions();
   const goBack = () => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.("Tabs", { screen: "Home" }));
   const keepShopping = () => {
     setCouponFeedback(null);
@@ -25,11 +19,6 @@ export default function OffersScreen({ navigation }) {
       screen: "Categories",
       params: { screen: "ProductList", params: { title: "All products", categoryIds: [] } }
     });
-  };
-  const useCoupon = (coupon) => {
-    const feedback = couponApplicationFeedback(coupon, totals.subtotal);
-    if (feedback.type === "success") dispatch(applyCoupon(coupon));
-    setCouponFeedback(feedback);
   };
 
   return (
@@ -46,13 +35,14 @@ export default function OffersScreen({ navigation }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: 28 + insets.bottom }]}>
         {coupons.map((coupon) => {
           const active = activeCoupon?.id === coupon.id;
+          const disabled = couponDisabled(coupon);
           return (
-            <View key={coupon.id} style={[styles.offer, active && styles.offerActive]}>
+            <View key={coupon.id} style={[styles.offer, active && styles.offerActive, disabled && styles.offerDisabled]}>
               <Text style={styles.code}>{coupon.code}</Text>
               <Text style={styles.title}>{coupon.title === coupon.code ? `Get ${couponSavingsLabel(coupon)} off` : `${coupon.title} · ${couponSavingsLabel(coupon)} off`}</Text>
-              <Text style={styles.sub}>On orders of {couponOrderLabel(coupon)}.{coupon.maxDiscount != null ? ` Max savings ₹${coupon.maxDiscount}.` : ""}</Text>
-              <Pressable onPress={() => useCoupon(coupon)} style={[styles.apply, active && styles.applyActive]}>
-                <Text style={[styles.applyText, active && styles.applyTextActive]}>{active ? "Applied" : "Apply offer"}</Text>
+              <Text style={styles.sub}>On orders of {couponOrderLabel(coupon)}.{!isPercentageCoupon(coupon) && coupon.maxDiscount != null ? ` Max savings ₹${coupon.maxDiscount}.` : ""}</Text>
+              <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{ disabled }} onPress={() => chooseCoupon(coupon)} style={[styles.apply, active && styles.applyActive]}>
+                <Text style={[styles.applyText, active && styles.applyTextActive]}>{active ? <>Applied · <Text style={styles.removeText}>Remove</Text></> : disabled ? "Unavailable" : "Apply offer"}</Text>
               </Pressable>
             </View>
           );
@@ -70,6 +60,7 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, color: colors.text, fontSize: type.heading, fontWeight: "900" },
   content: { padding: 12, gap: 12 },
   offer: { backgroundColor: "#FFF2D3", borderRadius: 8, padding: 12, borderWidth: 1, borderColor: "#F5D47C" },
+  offerDisabled: { opacity: 0.6 },
   offerActive: { borderColor: colors.primary, backgroundColor: "#ECFFF1" },
   code: { color: colors.orange, fontWeight: "900", fontSize: type.heading },
   title: { color: colors.text, fontWeight: "900", fontSize: type.heading, marginTop: 6 },
@@ -77,5 +68,6 @@ const styles = StyleSheet.create({
   apply: { alignSelf: "flex-start", marginTop: 10, minHeight: 36, borderRadius: 8, backgroundColor: colors.primary, paddingHorizontal: 14, alignItems: "center", justifyContent: "center" },
   applyActive: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary },
   applyText: { color: "#fff", fontSize: type.subheading, fontWeight: "900" },
-  applyTextActive: { color: colors.primaryDark }
+  applyTextActive: { color: "#166534" },
+  removeText: { color: "#B42318" }
 });

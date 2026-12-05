@@ -114,7 +114,7 @@ export default function OrderDetailsScreen({ route, navigation }) {
           {bill.subtotal != null ? <BillRow label="Items total" value={money(bill.subtotal)} /> : null}
           {bill.adjustment != null && bill.adjustment !== 0 ? <BillRow label={bill.adjustment < 0 ? "Discounts & adjustments" : "Fees & adjustments"} value={`${bill.adjustment < 0 ? "−" : ""}${money(Math.abs(bill.adjustment))}`} /> : null}
           <View style={styles.totalRow}><Text style={styles.totalLabel}>Order total</Text><Text style={styles.totalPrice}>{money(bill.total)}</Text></View>
-          <View style={styles.paymentRow}><View style={styles.paymentIcon}><Feather name={order.paymentMethod === "COD" ? "dollar-sign" : order.paymentMethod === "Wallet" ? "credit-card" : "smartphone"} size={17} color="#0D7163" /></View><View style={styles.flex}><Text style={styles.paymentLabel}>Payment method</Text><Text style={styles.paymentValue}>{payment}{walletAmount > 0 && order.paymentMethod !== "Wallet" ? " + Wallet" : ""}</Text></View></View>
+          <View style={styles.paymentRow}><View style={styles.paymentIcon}>{order.paymentMethod === "COD" ? <Text style={styles.rupeeIcon}>₹</Text> : <Feather name={order.paymentMethod === "Wallet" ? "credit-card" : "smartphone"} size={17} color="#0D7163" />}</View><View style={styles.flex}><Text style={styles.paymentLabel}>Payment method</Text><Text style={styles.paymentValue}>{payment}{walletAmount > 0 && order.paymentMethod !== "Wallet" ? " + Wallet" : ""}</Text></View></View>
           {walletAmount > 0 ? <BillRow label="Wallet contribution" value={money(walletAmount)} /> : null}
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate("OrderBill", { orderId: order.id })} style={styles.viewBill}>
             <Feather name="file-text" size={17} color="#0D7163" /><Text style={styles.viewBillText}>View Bill</Text><Feather name="chevron-right" size={16} color="#0D7163" />
@@ -190,6 +190,7 @@ const styles = StyleSheet.create({
   totalLabel: { color: "#2C4834", fontSize: 14, fontWeight: "700" },
   totalPrice: { color: "#1F4230", fontSize: 18, fontWeight: "800" },
   paymentRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, backgroundColor: "#F5F9F6", borderRadius: 12 },
+  rupeeIcon: { color: "#0D7163", fontSize: 17, fontWeight: "700" },
   paymentIcon: { width: 30, alignItems: "center", justifyContent: "center" },
   paymentLabel: { color: "#88988C", fontSize: 10, marginBottom: 4 },
   paymentValue: { color: "#46644F", fontSize: 12, fontWeight: "600" },

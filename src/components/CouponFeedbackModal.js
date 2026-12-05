@@ -1,12 +1,11 @@
 import React from "react";
 import { Clipboard, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { couponOrderLabel, couponSavingsLabel } from "../services/coupons";
+import { couponSavingsLabel } from "../services/coupons";
 import { Feather } from "@expo/vector-icons";
 
 export default function CouponFeedbackModal({ feedback, onClose, onAction = onClose, buttonLabel = "Keep shopping" }) {
   const success = feedback?.type === "success";
   const coupon = feedback?.coupon;
-  const overMaximum = feedback?.type === "overMaximum";
   const inactive = feedback?.type === "inactive";
   return (
     <Modal visible={Boolean(feedback)} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -15,11 +14,11 @@ export default function CouponFeedbackModal({ feedback, onClose, onAction = onCl
         <View accessibilityViewIsModal style={styles.card}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close coupon message" hitSlop={8} onPress={onClose} style={styles.close}><Feather name="x" size={18} color="#7D8C78" /></Pressable>
           <View style={[styles.halo, !success && styles.warningHalo]}><View style={[styles.badge, !success && styles.warningBadge]}><Feather name={success ? "check" : "shopping-bag"} size={28} color="#FFFFFF" /></View></View>
-          <Text style={styles.eyebrow}>{success ? "A LITTLE EXTRA JOY" : overMaximum || inactive ? "COUPON UNAVAILABLE" : "YOU'RE ALMOST THERE"}</Text>
-          <Text accessibilityRole="header" style={styles.title}>{success ? "Coupon applied!" : overMaximum ? "Order limit exceeded" : inactive ? "Coupon unavailable" : "Add a little more"}</Text>
-          <Text style={styles.amount}>{success ? `₹${feedback.savings} saved` : overMaximum ? `₹${coupon.max} limit` : inactive ? "" : `₹${feedback?.remaining || 0} to go`}</Text>
+          <Text style={styles.eyebrow}>{success ? "A LITTLE EXTRA JOY" : inactive ? "COUPON UNAVAILABLE" : "YOU'RE ALMOST THERE"}</Text>
+          <Text accessibilityRole="header" style={styles.title}>{success ? "Coupon applied!" : inactive ? "Coupon unavailable" : "Add a little more"}</Text>
+          <Text style={styles.amount}>{success ? `₹${feedback.savings} saved` : inactive ? "" : `₹${feedback?.remaining || 0} to go`}</Text>
           {coupon?.code ? <CouponCode key={coupon.code} code={coupon.code} /> : null}
-          <Text style={styles.message}>{success ? "A little less to pay, a little more to smile about. Your discount is added to your basket." : overMaximum ? `This coupon applies to orders of ${couponOrderLabel(coupon)}.` : inactive ? "This coupon is currently unavailable." : coupon ? `Add ₹${feedback.remaining} more to your basket to unlock ${couponSavingsLabel(coupon)} off with this coupon.` : ""}</Text>
+          <Text style={styles.message}>{success ? "A little less to pay, a little more to smile about. Your discount is added to your basket." : inactive ? "This coupon is currently unavailable." : coupon ? `Add ₹${feedback.remaining} more to your basket to unlock ${couponSavingsLabel(coupon)} off with this coupon.` : ""}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={buttonLabel} onPress={onAction} style={styles.button}><Text style={styles.buttonText}>{buttonLabel}</Text><Feather name="arrow-right" size={17} color="#FFFFFF" /></Pressable>
         </View>
       </View>

@@ -19,17 +19,17 @@ const fields = [
   ["pincode", "PIN code"]
 ];
 
-export default function AddressEditor({ useCurrentLocation, onSaved }) {
+export default function AddressEditor({ address, useCurrentLocation, onSaved }) {
   const dispatch = useDispatch();
   const store = useStore();
   const customer = useSelector((state) => state.auth.customer);
   const [form, setForm] = React.useState(() => ({
-    label: "Home",
-    fullName: customer?.fullName || "",
-    line1: customer?.address || "",
-    city: customer?.city || "",
-    state: customer?.state || "",
-    pincode: customer?.pinCode || ""
+    label: address ? address.label ?? ("Home") : "Home",
+    fullName: address ? address.fullName ?? (customer?.fullName || "") : customer?.fullName || "",
+    line1: address ? address.line1 ?? "" : customer?.address || "",
+    city: address ? address.city ?? "" : customer?.city || "",
+    state: address ? address.state ?? "" : customer?.state || "",
+    pincode: address ? address.pincode ?? "" : customer?.pinCode || ""
   }));
   const [mapPoint, setMapPoint] = React.useState(null);
   const selectedPoint = React.useRef(null);
@@ -79,10 +79,26 @@ export default function AddressEditor({ useCurrentLocation, onSaved }) {
 
   const save = async () => {
     if (saveInProgress.current || locating) return;
+    if (address && !address.customerPublicId) {
+      const changes = Object.fromEntries(fields.map(([key]) => [key, form[key].trim()]));
+      if (!changes.line1 || !changes.city || !changes.state || !/^[1-9][0-9]{5}$/.test(changes.pincode)) {
+        setError("Enter your address, city, state and a valid six-digit PIN code.");
+        return;
+      }
+      const savedAddress = store.getState().location.addresses.find((item) => item.id === address.id);
+      if (!savedAddress) {
+        setError("This address is no longer available.");
+        return;
+      }
+      dispatch(upsertAddress({ ...savedAddress, ...changes, label: changes.label || "Home" }));
+      dispatch(showToast("Address saved"));
+      onSaved();
+      return;
+    }
     const { auth } = store.getState();
     const publicId = customer?.publicId;
     const mobileNo = customer?.mobileNo || auth.mobile;
-    if (!auth.isLoggedIn || !publicId || !mobileNo || auth.customer?.publicId !== publicId) {
+    if (!auth.isLoggedIn || !publicId || !mobileNo || auth.customer?.publicId !== publicId || (address && address.customerPublicId !== publicId)) {
       setError(auth.isLoggedIn ? "Your customer details are unavailable. Please log in again." : "Log in to save an address.");
       return;
     }
@@ -141,7 +157,7 @@ export default function AddressEditor({ useCurrentLocation, onSaved }) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>{customer?.profileCompleted === false ? "Complete your delivery address" : "Delivery address"}</Text>
+      <Text style={styles.title}>{address ? "Edit delivery address" : customer?.profileCompleted === false ? "Complete your delivery address" : "Delivery address"}</Text>
       {locating ? <Text style={styles.copy}>Detecting your current location…</Text> : null}
       {mapPoint ? <CurrentLocationMap point={mapPoint} onSelect={selectMapPoint} /> : null}
       {mapPoint ? <Text style={styles.copy}>Tap the map or drag the pin, then confirm your address below.</Text> : null}

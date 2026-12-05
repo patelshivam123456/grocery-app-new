@@ -7,14 +7,14 @@ import LoginOtpSheet from "../../components/LoginOtpSheet";
 import LocationSheet from "../../components/LocationSheet";
 import SafeRemoteImage from "../../components/SafeRemoteImage";
 import CouponFeedbackModal from "../../components/CouponFeedbackModal";
-import { useCustomerCoupons } from "../../components/CustomerCoupons";
-import { couponApplicationFeedback, couponOrderLabel, couponSavingsLabel } from "../../services/coupons";
+import { useCouponActions, useCustomerCoupons } from "../../components/CustomerCoupons";
+import { couponOrderLabel, couponSavingsLabel, isPercentageCoupon } from "../../services/coupons";
 import { completeCheckoutPayment } from "../../services/checkout.service";
-import { addToCart, applyCoupon, clearCart, decrementCart, setPaymentMethod } from "../../store/slices/cartSlice";
+import { addToCart, clearCart, decrementCart, setPaymentMethod } from "../../store/slices/cartSlice";
 import { placeOrder } from "../../store/slices/orderSlice";
 import { showToast } from "../../store/slices/appSlice";
 import { debitWalletMoney } from "../../store/slices/userSlice";
-import { FREE_DELIVERY_MIN, selectCartLines, selectActiveCoupon, selectCartTotals, selectCheckoutNeedsAddress, selectCustomerName, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
+import { FREE_DELIVERY_MIN, selectCartLines, selectCartTotals, selectCheckoutNeedsAddress, selectCustomerName, selectSelectedAddress, selectVisibleWalletBalance } from "../../store/selectors";
 
 const paymentMethods = ["UPI", "COD"];
 const validPaymentMethods = [...paymentMethods, "Wallet"];
@@ -25,7 +25,6 @@ export default function CheckoutScreen({ navigation }) {
   const address = useSelector(selectSelectedAddress);
   const instruction = useSelector((state) => state.cart.deliveryInstruction);
   const paymentMethod = useSelector((state) => state.cart.paymentMethod);
-  const activeCoupon = useSelector(selectActiveCoupon);
   const coupons = useCustomerCoupons();
   const isLoggedIn = useSelector((state) => state.auth.isLoggedIn);
   const needsAddress = useSelector(selectCheckoutNeedsAddress);
@@ -34,7 +33,7 @@ export default function CheckoutScreen({ navigation }) {
   const [loginOpen, setLoginOpen] = React.useState(false);
   const [addressOpen, setAddressOpen] = React.useState(needsAddress);
   const [paymentOpen, setPaymentOpen] = React.useState(false);
-  const [couponFeedback, setCouponFeedback] = React.useState(null);
+  const { activeCoupon, couponDisabled, chooseCoupon, couponFeedback, setCouponFeedback } = useCouponActions();
   const [placingOrder, setPlacingOrder] = React.useState(false);
   const [walletSelected, setWalletSelected] = React.useState(paymentMethod === "UPI" && walletBalance > 0);
   const insets = useSafeAreaInsets();
@@ -111,15 +110,6 @@ export default function CheckoutScreen({ navigation }) {
     if (!walletEnabled) return;
     setWalletSelected((selected) => !selected);
   };
-  const chooseCoupon = (coupon) => {
-    if (activeCoupon?.id === coupon.id) {
-      dispatch(applyCoupon(null));
-      return;
-    }
-    const feedback = couponApplicationFeedback(coupon, totals.subtotal);
-    if (feedback.type === "success") dispatch(applyCoupon(coupon));
-    setCouponFeedback(feedback);
-  };
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.root}>
@@ -164,9 +154,9 @@ export default function CheckoutScreen({ navigation }) {
         {coupons.length > 0 ? <Section title="Coupons & offers" icon="percent" tone="purple">
           <Text style={styles.sectionSubtitle}>A little extra savings for your basket</Text>
           <View style={styles.couponRow}>
-            {coupons.map((coupon, index) => <Coupon key={coupon.id} coupon={coupon} warm={index % 2 === 1} active={activeCoupon?.id === coupon.id} onPress={() => chooseCoupon(coupon)} />)}
+            {coupons.map((coupon, index) => <Coupon key={coupon.id} coupon={coupon} warm={index % 2 === 1} disabled={couponDisabled(coupon)} active={activeCoupon?.id === coupon.id} onPress={() => chooseCoupon(coupon)} />)}
           </View>
-          {activeCoupon ? <View style={styles.appliedCoupon}><Feather name={totals.discount > 0 ? "check-circle" : "info"} size={13} color="#347448" /><Text style={styles.appliedCouponText}>{totals.discount > 0 ? `${activeCoupon.code} saved you ₹${totals.discount}. Tap again to remove.` : `${activeCoupon.code} applies to orders of ${couponOrderLabel(activeCoupon)}. Tap again to remove.`}</Text></View> : null}
+          {activeCoupon ? <View style={styles.appliedCoupon}><Feather name="check-circle" size={13} color="#347448" /><Text style={styles.appliedCouponText}>{`${activeCoupon.code} saved you ₹${totals.discount}.`}</Text></View> : null}
         </Section> : null}
 
         <Section title="Payment method" icon="credit-card">
@@ -186,7 +176,7 @@ export default function CheckoutScreen({ navigation }) {
           <BillRow label="Items total" value={`₹${totals.subtotal}`} />
           <BillRow label="Delivery charge" value={totals.delivery ? `₹${totals.delivery}` : "FREE"} positive={!totals.delivery} />
           <BillRow label="Handling charge" value={`₹${totals.platform}`} />
-          {totals.discount > 0 ? <BillRow label="Coupon discount" value={`−₹${totals.discount}`} positive /> : null}
+          {totals.discount > 0 ? <BillRow label={activeCoupon && isPercentageCoupon(activeCoupon) ? `Coupon discount (${couponSavingsLabel(activeCoupon)})` : "Coupon discount"} value={`−₹${totals.discount}`} positive /> : null}
           {walletAmount > 0 ? <BillRow label="Wallet contribution" value={`−₹${walletAmount}`} positive /> : null}
           <View style={styles.totalLine}><Text style={styles.totalText}>{effectivePaymentMethod === "COD" ? "Pay on delivery" : "To pay"}</Text><Text style={styles.totalText}>₹{payableAmount}</Text></View>
           {totals.discount > 0 ? <View style={styles.savingsBanner}><Feather name="smile" size={14} color="#347448" /><Text style={styles.savingsText}>You're saving ₹{totals.discount} with your coupon</Text></View> : null}
@@ -226,9 +216,9 @@ function Section({ title, icon, detail, tone, children }) {
   return <View style={styles.card}><View style={styles.sectionHeading}><View style={[styles.sectionIcon, tone === "purple" && styles.purpleIcon]}><Feather name={icon} size={16} color={tone === "purple" ? "#79549B" : "#498056"} /></View><Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>{detail ? <Text style={styles.sectionDetail}>{detail}</Text> : null}</View>{children}</View>;
 }
 
-function Coupon({ coupon, active, warm, onPress }) {
-  const { code, discountType } = coupon;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${active ? "Remove" : "Apply"} coupon ${code}`} onPress={onPress} style={[styles.coupon, warm && styles.couponWarm, active && styles.couponActive]}><View style={styles.couponTop}><Feather name="percent" size={13} color={warm ? "#C37530" : "#498056"} /><Text style={styles.couponFlat}>{discountType === "PERCENTAGE" ? "OFFER" : "FLAT"}</Text></View><Text style={[styles.couponDiscount, warm && styles.couponDiscountWarm]}>{couponSavingsLabel(coupon)} OFF</Text><Text style={styles.couponDetail}>On orders of {couponOrderLabel(coupon)}</Text><View style={styles.couponBottom}><Text style={styles.couponCode}>{code}</Text><Feather name={active ? "check-circle" : "plus-circle"} size={16} color="#347448" /></View><Text style={styles.couponAction}>{active ? "Applied · tap to remove" : "Tap to apply"}</Text></Pressable>;
+function Coupon({ coupon, active, warm, disabled, onPress }) {
+  const { code } = coupon;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${active ? "Remove" : "Apply"} coupon ${code}`} disabled={disabled} accessibilityState={{ disabled }} onPress={onPress} style={[styles.coupon, warm && styles.couponWarm, active && styles.couponActive, disabled && styles.couponDisabled]}><View style={styles.couponTop}><Feather name="percent" size={13} color={warm ? "#C37530" : "#498056"} /><Text style={styles.couponFlat}>{isPercentageCoupon(coupon) ? "OFFER" : "FLAT"}</Text></View><Text style={[styles.couponDiscount, warm && styles.couponDiscountWarm]}>{couponSavingsLabel(coupon)} OFF</Text><Text style={styles.couponDetail}>On orders of {couponOrderLabel(coupon)}</Text><View style={styles.couponBottom}><Text style={styles.couponCode}>{code}</Text><Feather name={active ? "check-circle" : "plus-circle"} size={16} color="#347448" /></View><Text style={[styles.couponAction, active && styles.couponAppliedText]}>{active ? <>Applied · <Text style={styles.couponRemoveText}>Remove</Text></> : disabled ? "Unavailable" : "Tap to apply"}</Text></Pressable>;
 }
 
 function BillRow({ label, value, positive }) {
@@ -287,6 +277,7 @@ const styles = StyleSheet.create({
   couponRow: { flexDirection: "row", flexWrap: "wrap", gap: 9 },
   coupon: { flex: 1, minWidth: 115, backgroundColor: "#EDF8E7", borderRadius: 13, padding: 12, borderWidth: 1, borderColor: "#E0EED7" },
   couponWarm: { backgroundColor: "#FFF5E3", borderColor: "#F3E5CF" },
+  couponDisabled: { opacity: 0.6 },
   couponActive: { borderColor: "#5B9A65", borderWidth: 1.5 },
   couponTop: { flexDirection: "row", alignItems: "center", gap: 5 },
   couponFlat: { color: "#8B9A7E", fontSize: 8, fontWeight: "800", letterSpacing: 1 },
@@ -296,6 +287,8 @@ const styles = StyleSheet.create({
   couponBottom: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, marginTop: 11, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#DCE8D5", borderStyle: "dashed" },
   couponCode: { color: "#5E7A51", fontWeight: "800", fontSize: 11, letterSpacing: 0.4 },
   couponAction: { marginTop: 6, color: "#7B896D", fontSize: 8 },
+  couponAppliedText: { color: "#166534", fontWeight: "800" },
+  couponRemoveText: { color: "#B42318" },
   appliedCoupon: { borderRadius: 9, padding: 9, backgroundColor: "#F2F8EC", flexDirection: "row", alignItems: "center", gap: 6 },
   appliedCouponText: { color: "#729168", fontSize: 9, lineHeight: 14, flex: 1 },
   paymentRow: { flexDirection: "row", alignItems: "center", gap: 8 },

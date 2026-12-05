@@ -1,9 +1,9 @@
 import React from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import { fetchCustomerCoupons } from "../services/coupon.service";
-import { couponIsCurrent } from "../services/coupons";
+import { couponApplicationFeedback, couponDiscount, couponIsCurrent } from "../services/coupons";
 
-import { selectActiveCoupon } from "../store/selectors";
+import { selectActiveCoupon, selectCartTotals } from "../store/selectors";
 import { applyCoupon } from "../store/slices/cartSlice";
 
 const EMPTY_COUPONS = [];
@@ -11,6 +11,37 @@ const CustomerCouponsContext = React.createContext(EMPTY_COUPONS);
 
 export function useCustomerCoupons() {
   return React.useContext(CustomerCouponsContext);
+}
+
+export function useCouponActions() {
+  const store = useStore();
+  const selected = useSelector(selectActiveCoupon);
+  const { subtotal } = useSelector(selectCartTotals);
+  const activeCoupon = couponDiscount(selected, subtotal) > 0 ? selected : null;
+  const [couponFeedback, setCouponFeedback] = React.useState(null);
+
+  const couponDisabled = (coupon) => activeCoupon
+    ? activeCoupon.id !== coupon.id
+    : couponDiscount(coupon, subtotal) <= 0;
+
+  const chooseCoupon = (coupon) => {
+    const state = store.getState();
+    const selected = selectActiveCoupon(state);
+    const { subtotal } = selectCartTotals(state);
+    if (couponDiscount(selected, subtotal) > 0) {
+      if (selected.id === coupon.id) {
+        store.dispatch(applyCoupon(null));
+        setCouponFeedback(null);
+      }
+      return;
+    }
+
+    const feedback = couponApplicationFeedback(coupon, subtotal);
+    if (feedback.type === "success") store.dispatch(applyCoupon(coupon));
+    setCouponFeedback(feedback);
+  };
+
+  return { activeCoupon, couponDisabled, chooseCoupon, couponFeedback, setCouponFeedback };
 }
 
 export default function CustomerCoupons({ children }) {
